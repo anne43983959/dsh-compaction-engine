@@ -233,3 +233,20 @@ prints `统计不可用（statistics unavailable）` instead of estimating.
 
 Disable with `DSH_COMPACTION_BRIDGE=off`; tune the manual-hint margin with
 `DSH_COMPACTION_BRIDGE_MARGIN` (default 15 percentage points).
+
+
+## Summarizer-side topology (0.2.13+)
+
+The summarization instruction now always carries a **Compaction Topology** block:
+the three content kinds (`<compacted-summary>`, `<compaction-bridge>`, ordinary
+turns), the rule that bridge blocks are metadata and must never be quoted or
+carried forward, the prohibition on emitting checkpoint tags, and the split
+ratio contract (checkpoint material is merge-only at most half its prior length;
+fresh messages compress at the normal 50-90:1; one unified output).
+
+Each call also appends `## This Compaction's Span`, computed from the session's
+`compaction/summary` events and checkpoint messages: every checkpoint inside the
+historical region is listed with its generation (1 = originals, 2 = a summary
+that already contained a checkpoint, ...), its covered seq range and its token
+count. This lets the summarizer distinguish "already summarized" from "fresh"
+without treating a bridge as history.

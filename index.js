@@ -1,6 +1,6 @@
 import { resolveHostModules } from './resolve-host.js';
 import { readHotPrompt } from './hot-prompt.js';
-import { buildEvidenceIndex, buildMessageIndex, buildPtcInstruction, collectCurrentContext, collectRetainedTail, detectSummaryLanguage, estimateInputTokens, renderAnchors, renderCurrentContextBoundary, renderPointers, renderRetainedTailBoundary, renderRetainedTailState, renderStateBoundary, selectAnchorEntries, validateAndCorrectTemporalFacts } from './v3.js';
+import { buildEvidenceIndex, buildMessageIndex, buildPtcInstruction, collectCompactionLineage, collectCurrentContext, collectRetainedTail, detectSummaryLanguage, estimateInputTokens, renderAnchors, renderCurrentContextBoundary, renderPointers, renderRetainedTailBoundary, renderRetainedTailState, renderStateBoundary, renderCompactionTopology, selectAnchorEntries, validateAndCorrectTemporalFacts } from './v3.js';
 import { bridgeMessage, bridgeOptions, buildBridgePayload, renderBridge } from './bridge.js';
 import { resolveExactSpec, SUPPORTED_BASIC_VERSION } from './spec.js';
 
@@ -430,6 +430,8 @@ export default class CompactionEngine extends BasicCompactionEngine {
     const toolResults = collectToolResults(session);
     const messageIndex = buildMessageIndex(session);
     const retained = collectRetainedTail(session, input, messageIndex);
+    const lineage = collectCompactionLineage(session, retained.asOfSeq);
+    const topology = renderCompactionTopology(lineage, retained.asOfSeq);
     const current = collectCurrentContext(session, input);
     const sourceMessages = current.messages;
     let messages = sourceMessages;
@@ -447,6 +449,7 @@ export default class CompactionEngine extends BasicCompactionEngine {
       pointers: renderPointers(anchors),
       styleContract: STYLE_CONTRACT,
       hotPrompt: hotPrompt.text,
+      topology,
     });
     let emergency = false;
     if (await this.shouldPointerize(currentInput, agent, signal)) {
@@ -520,6 +523,9 @@ export default class CompactionEngine extends BasicCompactionEngine {
       }
     }
     const modelText = textOfSummary(result.summary);
+    if (modelText.includes('<compaction-bridge>') || modelText.includes('<compacted-summary>')) {
+      this.ctx.logger.warn('[compaction-engine] summary copied a checkpoint tag; the bridge rules were not followed');
+    }
     const factCheck = validateAndCorrectTemporalFacts(modelText, { ...input, messages: sourceMessages }, messageIndex, session);
     if (factCheck.text !== modelText) {
       result = { ...result, summary: [{ type: 'text', text: factCheck.text }] };

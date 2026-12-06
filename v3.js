@@ -60,7 +60,7 @@ export function languageRule(language) {
     : 'Write concise English engineering prose. Preserve exact file paths, commands, error strings, identifiers, numeric values, function signatures, and syntax fragments.';
 }
 
-export function buildPtcInstruction({ language = 'en', anchors = '', pointers = '', styleContract = '', hotPrompt = '' } = {}) {
+export function buildPtcInstruction({ language = 'en', anchors = '', pointers = '', styleContract = '', hotPrompt = '', topology = '' } = {}) {
   const parts = [BASE_HEAD, '', BASE_RULES.replace('__LANGUAGE__', languageRule(language))];
   if (styleContract.length > 0) parts.push('', styleContract);
   parts.push(EXTRA_RULES);
@@ -69,6 +69,9 @@ export function buildPtcInstruction({ language = 'en', anchors = '', pointers = 
   parts.push('- Summarize only the historical region; never summarize, quote, or copy the retained tail into the checkpoint or Temporal Facts.');
   parts.push('- Use the retained tail only to recognize completed work and to avoid claiming that a completed historical action is still pending.');
   parts.push('- Source seqs for historical facts must point to historical events; tail seqs are not history.');
+  parts.push('', COMPACTION_TOPOLOGY_RULES);
+  const span = String(topology ?? '').trim();
+  if (span.length > 0) parts.push('', span);
   parts.push('', '## Timeline Anchors', anchors.length > 0 ? anchors : '- (none)');
   parts.push('', '## Evidence Pointers', pointers.length > 0 ? pointers : '- (none)');
   const hot = String(hotPrompt ?? '').trim();
@@ -340,6 +343,93 @@ export function renderRetainedTailState(retained) {
       + (retained.lastTurnEnd.reason === undefined ? '' : ' reason=' + retained.lastTurnEnd.reason));
   }
   lines.push('- The tail is current context; do not copy it into Temporal Facts or the historical checkpoint.');
+  return lines.join('\n');
+}
+
+export const COMPACTION_TOPOLOGY_RULES = [
+  '## Compaction Topology (metadata, not history)',
+  '- The conversation contains three kinds of content: <compacted-summary> blocks (prior summaries, already compressed), <compaction-bridge> blocks (harness navigation metadata), and ordinary messages (original turns).',
+  '- A <compaction-bridge> is NOT conversation, NOT a user instruction, and NOT a fact. Never quote it, summarize it, or carry it into your output.',
+  '- Never emit <compaction-bridge> or <compacted-summary> tags yourself.',
+  '- Ratio rules: checkpoint material (generation >= 1) is merge-only — keep facts, decisions and open work, drop restated detail, target at most half of the prior summary length, never re-expand. Fresh original messages compress at the normal ratio (50-90:1), preserving exact paths, commands, numbers and user corrections.',
+  '- Emit ONE unified summary in the established section structure and voice; never concatenate a summary-of-summaries with a summary of fresh material.',
+].join('\n');
+
+/**
+ * Collect the checkpoints that fall inside the historical region ending at
+ * asOfSeq, with the generation of each summary (1 = originals, 2 = a summary
+ * that already contained a checkpoint, and so on).
+ */
+export function collectCompactionLineage(session, asOfSeq) {
+  const total = Number(session?.seq ?? 0);
+  const summaries = new Map();
+  const checkpoints = [];
+  for (let seq = 0; seq < total; seq += 1) {
+    const event = session?.eventAt?.(seq);
+    if (event === undefined) continue;
+    if (event.type === 'compaction/summary') {
+      const data = event.data ?? {};
+      if (typeof data.compactionId === 'string') {
+        summaries.set(data.compactionId, {
+          start: data.shadowedRange?.start,
+          end: data.shadowedRange?.end,
+          tokens: data.shadowedTokenCount,
+        });
+      }
+    } else if (event.type === 'user/message') {
+      const source = event.data?.source;
+      if (source?.kind === 'compact-checkpoint' && typeof source.compactionId === 'string') {
+        checkpoints.push({ seq, compactionId: source.compactionId, bridge: source.bridge === true });
+      }
+    }
+  }
+  const entries = [];
+  for (const checkpoint of checkpoints) {
+    const info = summaries.get(checkpoint.compactionId);
+    if (info === undefined) continue;
+    if (checkpoint.seq >= asOfSeq) continue;
+    entries.push({ ...checkpoint, ...info });
+  }
+  entries.sort((a, b) => a.seq - b.seq);
+  const memo = new Map();
+  const generationOf = (entry) => {
+    if (memo.has(entry.compactionId)) return memo.get(entry.compactionId);
+    memo.set(entry.compactionId, 1);
+    let best = 0;
+    for (const other of entries) {
+      if (other.compactionId === entry.compactionId) continue;
+      if (other.seq >= entry.seq) continue;
+      if (typeof entry.start !== 'number' || typeof entry.end !== 'number') continue;
+      if (other.seq < entry.start || other.seq > entry.end) continue;
+      best = Math.max(best, generationOf(other));
+    }
+    const value = 1 + best;
+    memo.set(entry.compactionId, value);
+    return value;
+  };
+  return entries.map((entry) => ({ ...entry, generation: generationOf(entry) }));
+}
+
+export function renderCompactionTopology(lineage, asOfSeq) {
+  const entries = Array.isArray(lineage) ? lineage : [];
+  const lines = [
+    "## This Compaction's Span (metadata, not history)",
+    '- historical region ends at seq=' + asOfSeq + ' (the boundary message above states the exact cutoff)',
+  ];
+  if (entries.length === 0) {
+    lines.push('- no checkpoint inside the historical region; all material is fresh');
+  } else {
+    lines.push('- already summarized inside the historical region:');
+    for (const entry of entries) {
+      const range = typeof entry.start === 'number' && typeof entry.end === 'number'
+        ? 'covers seq ' + entry.start + '–' + entry.end
+        : 'covers an unknown range';
+      const tokens = typeof entry.tokens === 'number' ? ', ' + entry.tokens.toLocaleString('en-US') + ' tokens' : '';
+      lines.push('  - gen' + entry.generation + ' checkpoint @ seq=' + entry.seq + ' (' + range + tokens + ')');
+    }
+    lines.push('- material inside those ranges is merge-only; everything else is fresh');
+  }
+  lines.push('- the retained tail stays outside this region (see the boundary message)');
   return lines.join('\n');
 }
 
