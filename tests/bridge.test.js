@@ -85,6 +85,8 @@ test('missing spec renders statistics unavailable instead of estimates', () => {
 test('bridge message is a separate user message with a bridge marker', () => {
   const message = bridgeMessage(payload());
   assert.equal(message.role, 'user');
+  assert.equal(typeof message.id, 'string');
+  assert.ok(message.id.length >= 32);
   assert.equal(message.source.kind, 'compact-checkpoint');
   assert.equal(message.source.bridge, true);
   assert.equal(message.content.length, 1);

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 /**
  * Five-section compaction bridge.
  *
@@ -145,6 +147,7 @@ export function renderBridge(payload, options = bridgeOptions()) {
 export function bridgeMessage(payload, options = bridgeOptions()) {
   return {
     role: 'user',
+    id: randomUUID(),
     content: [{ type: 'text', text: renderBridge(payload, options) }],
     source: {
       kind: 'compact-checkpoint',
