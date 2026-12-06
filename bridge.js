@@ -144,6 +144,11 @@ export function renderBridge(payload, options = bridgeOptions()) {
   return lines.join('\n');
 }
 
+export function bridgeAppendMeta() {
+  // Surface-eligible session events require an explicit surfaceOp marker.
+  return { surfaceOp: 'append' };
+}
+
 export function bridgeMessage(payload, options = bridgeOptions()) {
   return {
     role: 'user',

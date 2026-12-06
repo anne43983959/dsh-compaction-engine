@@ -1,7 +1,7 @@
 import { resolveHostModules } from './resolve-host.js';
 import { readHotPrompt } from './hot-prompt.js';
 import { buildEvidenceIndex, buildMessageIndex, buildPtcInstruction, collectCompactionLineage, collectCurrentContext, collectRetainedTail, detectSummaryLanguage, estimateInputTokens, renderAnchors, renderCurrentContextBoundary, renderPointers, renderRetainedTailBoundary, renderRetainedTailState, renderStateBoundary, renderCompactionTopology, selectAnchorEntries, validateAndCorrectTemporalFacts } from './v3.js';
-import { bridgeMessage, bridgeOptions, buildBridgePayload, renderBridge } from './bridge.js';
+import { bridgeAppendMeta, bridgeMessage, bridgeOptions, buildBridgePayload, renderBridge } from './bridge.js';
 import { resolveExactSpec, SUPPORTED_BASIC_VERSION } from './spec.js';
 
 const HOST_MODULES = resolveHostModules();
@@ -415,7 +415,7 @@ export default class CompactionEngine extends BasicCompactionEngine {
         afterTokens: after.totalTokens,
         spec,
       });
-      session.append('user/message', bridgeMessage(payload, this.bridgeOptions), { sourceEventSeqs: [info.result.summarySeq] });
+      session.append('user/message', bridgeMessage(payload, this.bridgeOptions), bridgeAppendMeta());
       if (info.trigger === 'manual') await this.ctx.sessions?.flush?.(session);
       this.ctx.logger.info('[compaction-engine] bridge landed: tail=' + tailSeqs.length + ' nodes, exact=' + (spec !== null));
     } catch (error) {

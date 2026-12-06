@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBridgePayload, renderBridge, bridgeMessage, DEFAULT_MANUAL_HINT_MARGIN } from '../bridge.js';
+import { buildBridgePayload, renderBridge, bridgeMessage, bridgeAppendMeta, DEFAULT_MANUAL_HINT_MARGIN } from '../bridge.js';
 
 const SPEC = {
   contextWindow: 1048576,
@@ -91,4 +91,8 @@ test('bridge message is a separate user message with a bridge marker', () => {
   assert.equal(message.source.bridge, true);
   assert.equal(message.content.length, 1);
   assert.equal(message.content[0].type, 'text');
+});
+
+test('append metadata marks the message as a surface append', () => {
+  assert.deepEqual(bridgeAppendMeta(), { surfaceOp: 'append' });
 });
