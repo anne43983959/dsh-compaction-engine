@@ -37,6 +37,12 @@ function hasDshBin(root) {
   return fs.existsSync(path.join(root, 'node_modules', RUNTIME, 'lib', 'bin.js'));
 }
 
+// A GitHub source build carries no node_modules/@deepseek-ai/dsh/lib/bin.js;
+// its CLI lives under apps/cli and resolves host modules from apps/cli/node_modules.
+function hasDshSource(root) {
+  return fs.existsSync(path.join(root, 'apps', 'cli', 'package.json'));
+}
+
 function compareVersions(a, b) {
   return new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare(a, b);
 }
@@ -51,7 +57,7 @@ function installedVersionRoots(launcher) {
   }
   return entries
     .map((name) => path.join(versionsDirectory, name))
-    .filter(hasDshBin)
+    .filter((root) => hasDshBin(root) || hasDshSource(root))
     .sort((left, right) => compareVersions(path.basename(right), path.basename(left)));
 }
 
@@ -83,12 +89,17 @@ function rootFromHome(home, launcher) {
 
 function resolveFromRoot(root) {
   const bin = path.join(root, 'node_modules', RUNTIME, 'lib', 'bin.js');
-  if (!fs.existsSync(bin)) return null;
-  const require = createRequire(fs.realpathSync(bin));
+  const sourceAnchor = path.join(root, 'apps', 'cli', 'package.json');
+  const fromSource = !fs.existsSync(bin) && fs.existsSync(sourceAnchor);
+  if (!fs.existsSync(bin) && !fromSource) return null;
+  const anchor = fromSource ? sourceAnchor : bin;
+  const require = createRequire(fs.realpathSync(anchor));
   const basicPath = require.resolve(BASIC);
   const toolsPath = require.resolve(TOOLS);
   const llmPath = require.resolve(LLM);
-  const runtimeManifest = path.resolve(fs.realpathSync(bin), '..', '..', 'package.json');
+  const runtimeManifest = fromSource
+    ? sourceAnchor
+    : path.resolve(fs.realpathSync(bin), '..', '..', 'package.json');
   let runtimeVersion = null;
   try {
     runtimeVersion = JSON.parse(fs.readFileSync(runtimeManifest, 'utf8')).version ?? null;
@@ -96,7 +107,7 @@ function resolveFromRoot(root) {
     runtimeVersion = null;
   }
   return {
-    source: 'host',
+    source: fromSource ? 'host-source' : 'host',
     versionRoot: root,
     runtimeVersion,
     basicVersion: packageVersion(basicPath),
