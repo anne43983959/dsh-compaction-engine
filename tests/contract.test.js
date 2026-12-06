@@ -509,6 +509,18 @@ test('accepts a fact only when its evidence and literals are present', () => {
   assert.match(result.audit, /verified by evidence quote: 1/);
 });
 
+test('state boundary reports an in-progress turn instead of claiming no tail', () => {
+  const retained = {
+    asOfSeq: 2766,
+    lastTailSeq: 2841,
+    lastAssistant: { seq: 2841, turn: 25 },
+  };
+  const text = renderStateBoundary(retained, { seq: 2842 });
+  assert.match(text, /turn in progress/);
+  assert.match(text, /messages after seq=2766 are un-summarized originals/);
+  assert.doesNotMatch(text, /no retained tail/);
+});
+
 test('renders an authoritative state boundary for a completed tail', () => {
   const retained = {
     asOfSeq: 10,

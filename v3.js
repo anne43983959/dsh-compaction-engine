@@ -515,7 +515,9 @@ export function renderStateBoundary(retained, session) {
     ? 'final assistant already exists in the retained tail; do not resend it'
     : retained.lastTurnEnd !== undefined
       ? 'turn completed in the retained tail; do not repeat historical pending work'
-      : 'no retained tail after the summary cutoff; treat summary as history'));
+      : retained.lastAssistant !== undefined
+        ? 'turn in progress; messages after seq=' + retained.asOfSeq + ' are un-summarized originals'
+        : 'no retained tail after the summary cutoff; treat summary as history'));
   return lines.join('\n');
 }
 

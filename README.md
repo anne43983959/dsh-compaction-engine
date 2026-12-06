@@ -204,3 +204,32 @@ The full plan, decision log, acceptance reports, and experiments stay outside th
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+
+## Compaction bridge (0.2.12+)
+
+After every successful compaction the engine appends a second, independent
+`user/message` immediately behind the checkpoint: the **compaction bridge**.
+It is never part of `<compacted-summary>` and never part of the retained tail.
+
+Five fixed sections:
+
+1. `[1] 以上为摘要` — marks the summary block above and where the tail starts.
+2. `[2] 摘要发生时` — window, used, remaining, threshold and trigger. A run that
+   fires far below the configured threshold is flagged as *possibly manual*.
+3. `[3] 摘要后预算` — post-compaction used/remaining/distance-to-threshold and
+   the compression ratio.
+4. `[4] 关于这次压缩` — fixed four-line reassurance: routine maintenance, no need
+   to self-audit or economize, use `memory_read(seq)` for raw detail, and never
+   stop early because of the compaction.
+5. `[5] 以下为未被摘要的尾部原文` — tail seq range and size, or an explicit
+   "no retained tail" statement.
+
+All numbers are recomputed with the host's own math: `tokenMeter.measure()` for
+the used count, `resolveModelInfo().context.contextWindow` for the window, and a
+verbatim copy of the host's `resolveTargetPolicy` / `resolveCompactSpec` /
+`reservedCompletionTokens` in `spec.js`. When any input is unavailable the bridge
+prints `统计不可用（statistics unavailable）` instead of estimating.
+
+Disable with `DSH_COMPACTION_BRIDGE=off`; tune the manual-hint margin with
+`DSH_COMPACTION_BRIDGE_MARGIN` (default 15 percentage points).

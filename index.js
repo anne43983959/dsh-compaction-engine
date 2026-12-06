@@ -1,6 +1,8 @@
 import { resolveHostModules } from './resolve-host.js';
 import { readHotPrompt } from './hot-prompt.js';
 import { buildEvidenceIndex, buildMessageIndex, buildPtcInstruction, collectCurrentContext, collectRetainedTail, detectSummaryLanguage, estimateInputTokens, renderAnchors, renderCurrentContextBoundary, renderPointers, renderRetainedTailBoundary, renderRetainedTailState, renderStateBoundary, selectAnchorEntries, validateAndCorrectTemporalFacts } from './v3.js';
+import { bridgeMessage, bridgeOptions, buildBridgePayload, renderBridge } from './bridge.js';
+import { resolveExactSpec, SUPPORTED_BASIC_VERSION } from './spec.js';
 
 const HOST_MODULES = resolveHostModules();
 const { default: BasicCompactionEngine } = await import(HOST_MODULES.basicUrl);
@@ -205,6 +207,14 @@ export default class CompactionEngine extends BasicCompactionEngine {
       '; base ' + (HOST_MODULES.basicVersion ?? '?') +
       '; tools ' + (HOST_MODULES.toolsVersion ?? '?'),
     );
+    this.bridgeOptions = bridgeOptions();
+    this.pendingTrigger = null;
+    if (HOST_MODULES.basicVersion !== undefined && HOST_MODULES.basicVersion !== SUPPORTED_BASIC_VERSION) {
+      this.ctx.logger.warn(
+        '[compaction-engine] spec.js pinned to ' + SUPPORTED_BASIC_VERSION +
+        ' but host base is ' + HOST_MODULES.basicVersion + '; bridge statistics may drift',
+      );
+    }
     this.registerMemoryRead();
   }
 
@@ -320,6 +330,97 @@ export default class CompactionEngine extends BasicCompactionEngine {
       if (verifiedState === 0) findings.push({ code: 'no_verified_state_fact', detail: 'Temporal Facts has no state fact with a matching assistant/tool source' });
     }
     return { findings };
+  }
+
+  async compactIfNeeded(agent, trigger, signal) {
+    const previous = this.pendingTrigger;
+    this.pendingTrigger = trigger;
+    try {
+      return await super.compactIfNeeded(agent, trigger, signal);
+    } finally {
+      this.pendingTrigger = previous;
+    }
+  }
+
+  async compactRegion(start, end, agent, signal) {
+    const before = this.measureSnapshot(agent);
+    const result = await super.compactRegion(start, end, agent, signal);
+    if (result !== null && result !== undefined) {
+      await this.landBridge(agent, { trigger: this.pendingTrigger ?? 'auto-unknown', before, result, signal });
+    }
+    return result;
+  }
+
+  async compactNow(agent, signal, sourceCommandId) {
+    const before = this.measureSnapshot(agent);
+    const result = await super.compactNow(agent, signal, sourceCommandId);
+    if (result !== null && result !== undefined) {
+      await this.landBridge(agent, { trigger: 'manual', sourceCommandId, before, result, signal });
+    }
+    return result;
+  }
+
+  measureSnapshot(agent) {
+    try {
+      const session = agent?.session;
+      if (session === undefined) return { totalTokens: null, nodes: [] };
+      const header = session.requestHeader?.();
+      const measurement = this.ctx.tokenMeter.measure(session, header);
+      return { totalTokens: measurement?.totalTokens ?? null, nodes: measurement?.nodes ?? [] };
+    } catch {
+      return { totalTokens: null, nodes: [] };
+    }
+  }
+
+  findCheckpointMessage(session, summarySeq, endSeq) {
+    if (!Number.isInteger(summarySeq) || !Number.isInteger(endSeq)) return null;
+    for (let seq = summarySeq + 1; seq <= endSeq; seq += 1) {
+      const event = session.eventAt?.(seq);
+      if (event?.type === 'user/message') return event.data;
+    }
+    return null;
+  }
+
+  async landBridge(agent, info) {
+    if (this.bridgeOptions.enabled !== true) return;
+    try {
+      const session = agent.session;
+      const range = info.result.shadowedRange;
+      const nodes = info.before.nodes;
+      let spanTokens = 0;
+      let tailTokens = 0;
+      let tailSeqs = [];
+      const startIdx = range === undefined ? -1 : nodes.findIndex((node) => node.seq === range.start);
+      const endIdx = range === undefined ? -1 : nodes.findIndex((node) => node.seq === range.end);
+      if (startIdx >= 0 && endIdx >= startIdx) {
+        for (const node of nodes.slice(startIdx, endIdx + 1)) spanTokens += node.tokens ?? 0;
+        const tail = nodes.slice(endIdx + 1);
+        tailSeqs = tail.map((node) => node.seq);
+        for (const node of tail) tailTokens += node.tokens ?? 0;
+      }
+      const checkpoint = this.findCheckpointMessage(session, info.result.summarySeq, info.result.endSeq);
+      const checkpointTokens = checkpoint === null ? null : this.ctx.tokenMeter.estimateMessage(checkpoint);
+      const spec = await resolveExactSpec(this.ctx, agent, this.config, info.signal);
+      const after = this.measureSnapshot(agent);
+      const payload = buildBridgePayload({
+        trigger: info.trigger,
+        sourceCommandId: info.sourceCommandId,
+        compactionId: info.result.compactionId,
+        summaryRange: range ?? null,
+        tailSeqs,
+        tailTokens,
+        spanTokens,
+        checkpointTokens,
+        beforeTokens: info.before.totalTokens,
+        afterTokens: after.totalTokens,
+        spec,
+      });
+      session.append('user/message', bridgeMessage(payload, this.bridgeOptions), { sourceEventSeqs: [info.result.summarySeq] });
+      if (info.trigger === 'manual') await this.ctx.sessions?.flush?.(session);
+      this.ctx.logger.info('[compaction-engine] bridge landed: tail=' + tailSeqs.length + ' nodes, exact=' + (spec !== null));
+    } catch (error) {
+      this.ctx.logger.warn('[compaction-engine] bridge skipped: ' + (error && error.message ? error.message : String(error)));
+    }
   }
 
   async summarize(input, agent, signal) {
@@ -536,3 +637,6 @@ function buildInventory({ skills, tools, loadedSchemas, evicted, requiredTools }
 }
 
 export { appendSummarySuffix, buildContract, buildEvidenceIndex, buildInventory, buildMessageIndex, buildPtcInstruction, buildReloadCheckpoint, collectCurrentContext, collectRetainedTail, collectToolResults, companionStatus, detectSummaryLanguage, estimateInputTokens, extractLoadedSkills, extractReadRequests, formatCompanionStatus, formatToolPointer, pointerizeMessages, readResultsFor, readToolInventory, renderAnchors, renderCurrentContextBoundary, renderPointers, renderRetainedTailBoundary, renderRetainedTailState, renderStateBoundary, selectAnchorEntries, validateAndCorrectTemporalFacts, HISTORY_DECLARATION, STYLE_CONTRACT, HOST_MODULES, resolveHostModules };
+
+export { bridgeMessage, bridgeOptions, buildBridgePayload, renderBridge } from './bridge.js';
+export { resolveExactSpec, SUPPORTED_BASIC_VERSION } from './spec.js';
