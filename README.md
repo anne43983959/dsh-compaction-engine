@@ -1,7 +1,9 @@
 # dsh-compaction-engine
 
 > **PTC-only compaction checkpoint extension for DeepSeek Harness 0.2.1-rc.5 / 0.2.2-rc.1.**
-> Package version **0.2.11** (engine revision **v3.11**). Contract tests: **30/30**.
+> Package version **0.2.13** (engine revision **v3.11**). Contract tests: **30/30**.
+>
+> **当前版本 0.2.13｜历史 0.2.x 稳定基线，030 不使用本包**：用于 DSH 0.2.1-rc.5 / 0.2.2 线（022/rc5 冻结使用）；030（0.3.0-rc.2）使用独立目录 `dsh-compaction-engine-030` 0.3.0。已知边界：本 README 的验证结论仅针对 0.2.x；0.3.x 未在本包验证，不要把它直接装到 030。
 
 This package replaces the built-in `@deepseek-ai/dsh-compaction-basic` through the local same-name alias package, `dsh-compaction-basic-alias`, which must sit next to this directory under `plugins/`. It overrides `summarize` only when the session preset is `ptc`; other presets keep the host behavior through `super.summarize`.
 
