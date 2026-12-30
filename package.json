@@ -1,25 +1,30 @@
 {
-  "name": "dsh-compaction-engine",
-  "version": "0.2.13",
+  "name": "dsh-compaction-engine-040",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "main": "./index.js",
   "exports": {
     ".": "./index.js",
     "./package.json": "./package.json",
-    "./resolve-host": "./resolve-host.js"
+    "./routing": "./lib/summary-router.js",
+    "./template": "./lib/prompt-template.js"
   },
-  "description": "PTC-only compaction checkpoint extension for DeepSeek Harness: full-context history-only checkpoints, Temporal Facts audit, State Boundary, one external review pass, a hot-loaded prompt, and a five-section post-summary bridge with exact capacity numbers.",
+  "description": "PTC-only routed compaction engine for DeepSeek Harness 0.4.0-rc.2: replay-only checkpoint enhancements, fact audit, embedded bridge, and active brand-specific summary prompts.",
   "files": [
     "index.js",
-    "resolve-host.js",
-    "v3.js",
-    "hot-prompt.js",
-    "spec.js",
-    "bridge.js"
+    "lib",
+    "prompts",
+    "README.md",
+    "CHANGELOG.md"
   ],
+  "scripts": {
+    "test": "node --test tests/core.test.mjs tests/rc2.test.mjs",
+    "check": "node --check index.js"
+  },
   "engines": {
-    "node": ">=24"
+    "node": ">=24",
+    "dsh": "0.4.0-rc.2"
   },
   "license": "MIT",
   "author": "anne43983959",
@@ -40,22 +45,14 @@
     "ptc"
   ],
   "peerDependencies": {
-    "@deepseek-ai/dsh": ">=0.2.1-rc.5 <0.2.3-0",
-    "@deepseek-ai/dsh-compaction-basic": ">=0.2.1-rc.5 <0.2.3-0",
-    "@deepseek-ai/dsh-tools": ">=0.2.1-rc.5 <0.2.3-0",
-    "@deepseek-ai/dsh-llm": ">=0.2.1-rc.5 <0.2.3-0"
+    "@deepseek-ai/dsh": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-compaction-basic": "0.4.0-rc.2"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh": {
       "optional": true
     },
     "@deepseek-ai/dsh-compaction-basic": {
-      "optional": true
-    },
-    "@deepseek-ai/dsh-tools": {
-      "optional": true
-    },
-    "@deepseek-ai/dsh-llm": {
       "optional": true
     }
   }

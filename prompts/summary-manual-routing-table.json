@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "name": "dsh-compaction-engine-040/summary-manual-routing-table",
+  "version": "r0.3.0",
+  "priority": 1,
+  "entries": [
+    {
+      "example": true,
+      "enabled": true,
+      "supplierRoute": "__EXAMPLE_SUPPLIER_ROUTE_NEVER_REGISTERED__",
+      "requestModelId": "__EXAMPLE_REQUEST_MODEL_ID_NEVER_SENT__",
+      "prompt": "deepseek-ptc-v3.md",
+      "profile": "ptc-v3",
+      "note": "格式示例；哨兵永不命中真实供应商/模型。启用真实覆盖时填写已注册 provider 键与精确显示名（无显示名时才是 raw ID），并明确 profile。"
+    }
+  ]
+}

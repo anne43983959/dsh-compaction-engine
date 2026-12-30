@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "name": "dsh-compaction-engine-040/summary-routing-table",
+  "version": "r0.4.0",
+  "rows": [
+    {
+      "model": "deepseek",
+      "payloadRouteKey": "deepseek",
+      "routeKeyMode": "brand-only-v3",
+      "prompt": "deepseek-ptc-v3.md",
+      "profile": "ptc-v3"
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "payloadRouteKey": "gpt-6.3-astra",
+      "routeKeyMode": "brand-generation-model-v3",
+      "prompt": "chatgpt-compact-v1.md",
+      "profile": "generic"
+    },
+    {
+      "model": "gpt-6.2-astra",
+      "payloadRouteKey": "gpt-6.2-astra",
+      "routeKeyMode": "brand-generation-model-v3",
+      "prompt": "chatgpt-compact-v1.md",
+      "profile": "generic"
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "payloadRouteKey": "gpt-6.2-sol",
+      "routeKeyMode": "brand-generation-model-v3",
+      "prompt": "chatgpt-compact-v1.md",
+      "profile": "generic"
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "payloadRouteKey": "gpt-6.1-sol",
+      "routeKeyMode": "brand-generation-model-v3",
+      "prompt": "chatgpt-compact-v1.md",
+      "profile": "generic"
+    },
+    {
+      "model": "gpt-6-sol",
+      "payloadRouteKey": "gpt-6-sol",
+      "routeKeyMode": "brand-generation-model-v3",
+      "prompt": "chatgpt-compact-v1.md",
+      "profile": "generic"
+    },
+    {
+      "model": "gpt-6-astra",
+      "payloadRouteKey": "gpt-6-astra",
+      "routeKeyMode": "brand-generation-model-v3",
+      "prompt": "chatgpt-compact-v1.md",
+      "profile": "generic"
+    },
+    {
+      "model": "gpt-5.6-sol",
+      "payloadRouteKey": "gpt-5.6-sol",
+      "routeKeyMode": "brand-generation-model-v3",
+      "prompt": "chatgpt-compact-v1.md",
+      "profile": "generic"
+    },
+    {
+      "model": "codex-auto-review",
+      "payloadRouteKey": "codex-auto-review",
+      "routeKeyMode": "fallback-raw",
+      "prompt": "chatgpt-compact-v1.md",
+      "profile": "generic"
+    },
+    {
+      "model": "gemini",
+      "payloadRouteKey": "gemini",
+      "routeKeyMode": "brand-shared-payload-v3",
+      "prompt": "gemini-continuation-summary-v1.md",
+      "profile": "generic"
+    },
+    {
+      "model": "claude",
+      "payloadRouteKey": "claude",
+      "routeKeyMode": "brand-shared-empty-v3",
+      "prompt": "claude-summary-v1.md",
+      "profile": "generic"
+    }
+  ],
+  "status": "active",
+  "activation": {
+    "date": "2026-12-30",
+    "basis": "User accepted same-backend real-engine retest as sufficient for release; routes are active in the v0.4.0 package.",
+    "evidence": "n=10 GPT-route,10 DeepSeek-route,5 Gemini-route,5 Claude-route actual compactions; hard failures 0/30 in tested synthetic handoff scenario; profile differences remain."
+  }
+}

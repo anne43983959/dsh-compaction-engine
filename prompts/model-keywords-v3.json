@@ -1,0 +1,158 @@
+{
+  "schema": 3,
+  "version": "r0.17-brand-grammar-v3.2-step-channel",
+  "status": "active runtime data; all four summary brand routes activated in v0.4.0; grammar v3.2 unchanged",
+  "design": {
+    "brandFirst": true,
+    "fieldOrder": [
+      "brand",
+      "generation",
+      "modelName"
+    ],
+    "canonical": {
+      "ChatGPT": "gpt-<generation>-<model-name>",
+      "Gemini": "gemini-<generation>-<model-name>",
+      "Claude": "claude-<generation>-<model-name>[-snapshot]"
+    },
+    "rule": "First identify brand. ChatGPT and Gemini keep original vendor field order and full model-name tokens. Claude is recognized and normalized to the requested brand+generation+model order, but has zero routing-table rows.",
+    "routingTableClaude": "blank: recognition only, no route rows, no payload assignment",
+    "routingGranularity": {
+      "ChatGPT": "brand+generation+modelName",
+      "Gemini": "recognize detailed brand+generation+complete model name, then payload routing groups by brand gemini; all Gemini models share one payload set",
+      "Claude": "recognize detailed brand+generation+family snapshot, then payload routing groups by brand claude; all Claude models share one all-empty prompt row",
+      "DeepSeek": "brand only -> deepseek; no per-model distinction; one DeepSeek brand payload row"
+    },
+    "payloadRouting": {
+      "gpt": "recognized detailed canonical gpt-<gen>-<model>",
+      "gemini": "recognized detailed canonical gemini-<gen>-<model>, then payloadRouteKey=gemini",
+      "claude": "recognized detailed canonical claude-<gen>-<model>[-snapshot], then payloadRouteKey=claude -> one brand row with five empty-payload.md slots",
+      "deepseek": "payloadRouteKey=deepseek"
+    },
+    "inputPrecedence": {
+      "1": "Host effective model display name (catalog name already resolved by official fallback configured local name -> built-in adapter name -> raw id). Recognition is case-insensitive.",
+      "2": "If effective display name is absent or cannot be recognized, fall back to original wire/request model ID.",
+      "3": "If neither parses, fallback-raw lowercased wire id."
+    },
+    "displayPriorityTestUseCase": "One test API/provider may expose many raw request aliases that all upstream hit the same real model. Give each alias a different official local display name; routing follows display name to different payload groups while wireModelId(s) stay original so actual request still uses the cheap test alias.",
+    "caseInsensitive": true,
+    "hostFallbackEvidence": "pi-ai resolveRouteModels: name = entry.name ?? base?.name ?? entry.id; listModels/resolveModel expose model.name. Host catalog ModelCatalogModel has id raw request id and name human display. No API-key or live model calls needed for recognition regression.",
+    "conflictPolicy": "Display name wins when recognizable. Raw wire id that also parses to another model is NOT a conflict; it is expected when testing via aliases. Only if display cannot recognize does raw participate. Unknown both -> raw fallback. This supersedes r0.12 raw-primary/conflict-reject policy.",
+    "terminology": {
+      "supplier": "Service provider: official API or relay service.",
+      "brand": "Model brand such as gpt/gemini/claude/deepseek. Prompt routing does not key by supplier.",
+      "deepseekNote": "DeepSeek here is model brand recognition only, not a supplier-level routing rule."
+    },
+    "precedence": [
+      "1 manual routing table exact raw request-model-ID hit -> listed payload; standard recognition skipped",
+      "2 standard recognition on valid manual-table miss: effective display name first",
+      "3 raw request ID fallback only if display absent/unusable",
+      "4 lowercase raw fallback if both unrecognized"
+    ],
+    "hotReload": {
+      "routeTableLoading": "routing function reads route tables fresh on every invocation; manual table and standard table are not mtime/size cached.",
+      "turnBoundary": "Every Agent turn start forces current conditions evaluation and one fresh read of chosen payload files. Turn-internal snapshot immutable. Mid-turn file/table edits apply only at next turn start for that Agent.",
+      "forcedReread": "No skip when conditions, route version, filename, mtime or size appear unchanged.",
+      "agents": "Parent/ordinary subagent/fork/sibling each maintain own per-turn snapshot; no payload sharing.",
+      "modeOff": "off/pause suppresses payload even if a route would match; no payload files applied.",
+      "manualExample": "manual-routing-table.json contains one enabled example row with impossible reserved supplierRoute/requestModelId sentinels; normal requests are valid-table misses -> standard flow.",
+      "stepLevelChannel": {
+        "trigger": "Only when the actual model selection identity used for a model step differs from the identity served by the active snapshot. Identity includes supplierRoute/modelSelection.provider and raw requestModelId/modelSelection.model. Ordinary steps with same identity reuse turn snapshot.",
+        "action": "If DSH actually switches model at step granularity, open a step-level switching channel: on the first step with new identity force real-time route-table read, recompute under current conditions, read selected nonempty payloads once for new identity and serve the new injection from that step onward. Prefix cache is already invalidated by model switch, so immediate injection switch preserves semantic correctness.",
+        "returnSwitch": "Switching again to another identity at a later step is another step-level switch and recomputes for that identity.",
+        "whenTurnOnly": "If DSH model changes only at turn boundaries, this channel never fires within a turn; turn-boundary forced recompute/re-read already matches that frequency.",
+        "modes": "Ordinary mode values/off behavior follow their own boundary/override rules; step-level channel is specifically for actual model identity switches, not a tool for agents to change modes."
+      },
+      "subagentModePolicy": {
+        "normalModes": "Subagents inherit the ordinary mode from parent Agent at spawn.",
+        "sustainedWorkMode": "Non-inheritable parameter: forcibly disabled for every subagent even when parent enabled it.",
+        "controls": "All mode adjustments are manual by the user in UI only. Do not expose agent tools/commands/APIs for changing ordinary mode or sustained mode. Direct out-of-band data edits in this workspace are the user/operator exception, not a tool capability."
+      }
+    },
+    "resamplePolicy": {
+      "columnLabel": "是否参与重采",
+      "basis": "Route result: only a hit on the DeepSeek brand payload row grants resample eligibility. Actual underlying model is not independently proven.",
+      "values": {
+        "deepseek": true,
+        "all other standard rows": false,
+        "manual override rows": "explicit per-row boolean; default false in template and must be maintained deliberately"
+      },
+      "stillRequires": "Existing mode and turn eligibility gates remain (for example only eligible strong behavior and no pending restriction); this boolean marks which routes participate, it does not auto-trigger resampling.",
+      "hygiene": "Display names are the highest-priority recognition input. Users must keep local model display names as accurate as reasonably possible; do not label non-DeepSeek models as DeepSeek or vice versa. Mislabeling changes both prompt route and resample eligibility. Opaque relay aliases intended for cheap tests should use deliberate local display names with the same hygiene expectation."
+    },
+    "subagentModePolicy": {
+      "normalModes": "Subagents inherit the ordinary mode from parent Agent at spawn.",
+      "sustainedWorkMode": "Non-inheritable parameter: forcibly disabled for every subagent even when parent enabled it.",
+      "controls": "All mode adjustments are manual by the user in UI only. Do not expose agent tools/commands/APIs for changing ordinary mode or sustained mode. Direct out-of-band data edits in this workspace are the user/operator exception, not a tool capability."
+    },
+    "manualRouting": {
+      "file": "payloads/manual-routing-table.json",
+      "authority": "D-24 schema3.1 manual-routing-table.json; no duplicate matching policy here",
+      "key": [
+        "supplierRoute=modelSelection.provider exact",
+        "requestModelId=modelSelection.model exact"
+      ],
+      "strictSupplierIsolation": true
+    }
+  },
+  "brands": {
+    "ChatGPT": {
+      "canonicalBrand": "gpt",
+      "inputAliases": [
+        "gpt",
+        "chatgpt"
+      ],
+      "note": "ChatGPT product; API raw IDs use gpt. Full model-name tokens after generation are preserved. Single-letter legacy glued forms like gpt-4o and non-standard gpt-image/gpt-oss/gpt-realtime forms safely fall back raw. Input brand alias chatgpt maps to canonical API brand gpt; ChatGPT display names may therefore rescue relay aliases.",
+      "officialEvidence": "OpenAI All models official page retrieved 2026-12-27"
+    },
+    "Gemini": {
+      "canonicalBrand": "gemini",
+      "inputAliases": [
+        "gemini"
+      ],
+      "note": "Generation immediately after brand; every following token belongs to model name including Flash/Lite/Pro/Live/TTS/Image/Preview/date. No distinctive-keyword stripping. Recognition stays detailed but routing collapses every matched Gemini model to the one brand-level gemini row and its shared prompt set (user instruction).",
+      "officialEvidence": "Gemini API Models page retrieved 2026-12-27",
+      "payloadGroup": "gemini",
+      "routingGranularity": "detailed recognition; brand-shared payload handling"
+    },
+    "Claude": {
+      "canonicalBrand": "claude",
+      "inputAliases": [
+        "claude"
+      ],
+      "officialFamilies": [
+        "fable",
+        "opus",
+        "sonnet",
+        "haiku",
+        "mythos"
+      ],
+      "acceptedInputAliases": {
+        "fabe": "fable"
+      },
+      "note": "Official raw uses claude-{family}-{major}[-{minor}][-snapshot]; recognizer accepts that and display names, canonicalizes to claude-<gen>-<family>[-snapshot]. Dated snapshots preserved. Recognition stays detailed; every recognized Claude model maps payloadRouteKey=claude to one brand-shared active summary route.",
+      "officialEvidence": "Anthropic Models overview + Model IDs and versioning retrieved 2026-12-27",
+      "payloadGroup": "claude",
+      "routingGranularity": "detailed recognition; brand-shared active summary prompt",
+      "routingStatus": "ACTIVE from v0.4.0: recognized Claude models resolve payloadRouteKey=claude to the claude-summary-v1.md generic-profile route."
+    },
+    "DeepSeek": {
+      "canonicalBrand": "deepseek",
+      "inputAliases": [
+        "deepseek"
+      ],
+      "granularity": "brand-only",
+      "canonical": "deepseek",
+      "note": "Recognize model brand deepseek and immediately return one brand route key deepseek; do not confuse with service provider/supplier. Any raw/display beginning with deepseek brand maps to this one brand row. Manual table, if it hits raw request ID, runs earlier.",
+      "officialEvidence": "User instruction 2026-12-27: DeepSeek仅识别到供应商就行，因为无需详细区分模型"
+    }
+  },
+  "reservedUserExamples": {
+    "neon": {
+      "status": "not observed in official snapshots; generic model-name slot will accept it automatically if it appears in a recognized brand+generation form",
+      "example": "gpt-7-neon -> gpt-7-neon"
+    },
+    "fabe": {
+      "status": "accepted input alias for Claude family fable; canonical uses official Fable spelling"
+    }
+  }
+}

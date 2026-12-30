@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "name": "dsh-compaction-engine-040/runtime-manifest",
+  "version": "r0.4.0",
+  "files": {
+    "lexicon": "model-keywords-v3.json",
+    "standardTable": "summary-routing-table.json",
+    "manualTable": "summary-manual-routing-table.json",
+    "promptDir": "."
+  },
+  "status": "active"
+}
